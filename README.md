@@ -346,6 +346,7 @@ the Swagger UI (http://127.0.0.1:8000/docs).
 | `POST /predict` with three records (one with only `recclass`): `request_id`, `model_version`, grams | ![predict](docs/screenshots/api_predict_swagger.png) |
 | `POST /train` with `min_improvement: 0.0`: version 2, same holdout score as the champion, so `promoted: true` | ![train](docs/screenshots/api_train_swagger.png) |
 | MLflow `meteorite-predictions` experiment: the run of the `/predict` call above with `request.json` / `response.json` | ![mlflow predict run](docs/screenshots/mlflow_predict_artifacts.png) |
+| `pytest` with coverage: 149 tests, 100 % over `src/` and `tests/` (terminal output rendered as an image, warnings summary left out) | ![pytest](docs/screenshots/api_tests_pytest.png) |
 
 ## Running the system
 
