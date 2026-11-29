@@ -208,6 +208,13 @@ $body = @{ records = @(
 Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType "application/json" -Body $body
 ```
 
+```sh
+curl -s http://localhost:8000/health
+curl -s -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
+  -d '{"records": [{"recclass": "L6", "fall": "Found", "year": 1998, "reclat": -76.7, "reclong": 159.4},
+                   {"recclass": "H5"}]}'
+```
+
 Example response (the values depend on the current champion):
 
 ```json
@@ -219,6 +226,13 @@ Example response (the values depend on the current champion):
 | 200 | predictions returned, in the order of `records` |
 | 422 | invalid input: no / more than 1000 records, missing `recclass`, unknown field, value out of range |
 | 503 | no champion model in the registry yet (`"No champion model yet, call /train first"`) |
+
+Error bodies (same shape for every status code):
+
+```json
+{"detail": "No champion model yet, call /train first"}
+{"detail": [{"type": "missing", "loc": ["body", "records", 0, "recclass"], "msg": "Field required", "input": {"fall": "Found"}}]}
+```
 
 ### `POST /train`
 
@@ -236,6 +250,12 @@ If the new version was promoted, the API reloads the `@champion` model, and the 
 Invoke-RestMethod http://127.0.0.1:8000/train -Method Post -TimeoutSec 300
 Invoke-RestMethod http://127.0.0.1:8000/train -Method Post -TimeoutSec 300 -ContentType "application/json" `
     -Body '{"min_improvement": 0.5}'
+```
+
+```sh
+curl -s -X POST --max-time 300 http://localhost:8000/train
+curl -s -X POST --max-time 300 http://localhost:8000/train -H "Content-Type: application/json" \
+  -d '{"min_improvement": 0.5}'
 ```
 
 Example response (`dataclasses.asdict` of `TrainResult`; values depend on the data and the current champion):
