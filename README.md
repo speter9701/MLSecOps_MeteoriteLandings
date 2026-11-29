@@ -164,10 +164,29 @@ FastAPI application in `src/meteorite/api/` (thin layer: business logic stays in
 
 ### Run locally
 
+With the full stack (see *Running the system*): `docker compose up` starts the API in the `api` service at
+http://localhost:8000/docs after the `trainer` service has registered the first champion. The API container gets
+`MLFLOW_TRACKING_URI=http://mlflow:5000`, `DATA_PATH`, `PREDICTION_LOG_PATH` and `TRAINING_LOG_PATH` from
+`docker-compose.yml`; its logs are in `docker compose logs api`, its CSV logs in the `prediction-logs` volume.
+
+Without Docker (development, after `dvc pull`):
+
 ```powershell
 $env:MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"
+python -m meteorite.training                          # first champion, or call POST /train later
 python -m uvicorn meteorite.api.app:app --reload     # http://127.0.0.1:8000/docs (Swagger UI)
+mlflow ui --backend-store-uri sqlite:///mlflow.db     # http://127.0.0.1:5000, in a second terminal
 ```
+
+| Environment variable | Default | Used for |
+|----------------------|---------|----------|
+| `MLFLOW_TRACKING_URI` | `sqlite:///mlflow.db` | registry of the champion, training runs, predict runs |
+| `DATA_PATH` | `data/processed/meteorites_sample.csv` | training data of `/train` |
+| `MLFLOW_EXPERIMENT_NAME` | `meteorite-mass` | experiment of the training runs |
+| `MIN_IMPROVEMENT` | `0.0` | promotion margin, can be overridden per `/train` call |
+| `PREDICTION_LOG_PATH` | `logs/predictions.csv` | CSV log of the predictions (Evidently input) |
+| `TRAINING_LOG_PATH` | `logs/training.csv` | CSV log of the `/train` calls |
+| `LOG_LEVEL` | `INFO` | level of the API log lines |
 
 | Method | Path | Description |
 |--------|------|-------------|
