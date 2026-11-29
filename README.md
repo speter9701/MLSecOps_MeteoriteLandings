@@ -334,6 +334,18 @@ Both endpoints leave a trace in MLflow (`src/meteorite/api_tracking.py`, `ApiTra
 2026-11-25 09:13:10,022 level=INFO logger=meteorite.api.routes train finished run_id=9c1d... best_model=random_forest model_version=3 promoted=True seconds=44.8
 ```
 
+### Screenshots (REST API)
+
+Taken on a local run without Docker (`uvicorn` + `mlflow ui` on a sqlite store) with the real 5,000-row DVC
+sample: `python -m meteorite.training` registered version 1 as champion, then the requests below were sent from
+the Swagger UI (http://127.0.0.1:8000/docs).
+
+| View | Screenshot |
+|------|-----------|
+| Swagger UI: the three endpoints, `GET /health` with `champion: true` | ![swagger](docs/screenshots/api_swagger_overview.png) |
+| `POST /predict` with three records (one with only `recclass`): `request_id`, `model_version`, grams | ![predict](docs/screenshots/api_predict_swagger.png) |
+| `POST /train` with `min_improvement: 0.0`: version 2, same holdout score as the champion, so `promoted: true` | ![train](docs/screenshots/api_train_swagger.png) |
+
 ## Running the system
 
 Install Docker with the Compose v2 plugin and configure the DagsHub remote as described in the DVC setup.
