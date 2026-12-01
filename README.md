@@ -164,10 +164,29 @@ FastAPI application in `src/meteorite/api/` (thin layer: business logic stays in
 
 ### Run locally
 
+With the full stack (see *Running the system*): `docker compose up` starts the API in the `api` service at
+http://localhost:8000/docs after the `trainer` service has registered the first champion. The API container gets
+`MLFLOW_TRACKING_URI=http://mlflow:5000`, `DATA_PATH`, `PREDICTION_LOG_PATH` and `TRAINING_LOG_PATH` from
+`docker-compose.yml`; its logs are in `docker compose logs api`, its CSV logs in the `prediction-logs` volume.
+
+Without Docker (development, after `dvc pull`):
+
 ```powershell
 $env:MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"
+python -m meteorite.training                          # first champion, or call POST /train later
 python -m uvicorn meteorite.api.app:app --reload     # http://127.0.0.1:8000/docs (Swagger UI)
+mlflow ui --backend-store-uri sqlite:///mlflow.db     # http://127.0.0.1:5000, in a second terminal
 ```
+
+| Environment variable | Default | Used for |
+|----------------------|---------|----------|
+| `MLFLOW_TRACKING_URI` | `sqlite:///mlflow.db` | registry of the champion, training runs, predict runs |
+| `DATA_PATH` | `data/processed/meteorites_sample.csv` | training data of `/train` |
+| `MLFLOW_EXPERIMENT_NAME` | `meteorite-mass` | experiment of the training runs |
+| `MIN_IMPROVEMENT` | `0.0` | promotion margin, can be overridden per `/train` call |
+| `PREDICTION_LOG_PATH` | `logs/predictions.csv` | CSV log of the predictions (Evidently input) |
+| `TRAINING_LOG_PATH` | `logs/training.csv` | CSV log of the `/train` calls |
+| `LOG_LEVEL` | `INFO` | level of the API log lines |
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -189,6 +208,13 @@ $body = @{ records = @(
 Invoke-RestMethod http://127.0.0.1:8000/predict -Method Post -ContentType "application/json" -Body $body
 ```
 
+```sh
+curl -s http://localhost:8000/health
+curl -s -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
+  -d '{"records": [{"recclass": "L6", "fall": "Found", "year": 1998, "reclat": -76.7, "reclong": 159.4},
+                   {"recclass": "H5"}]}'
+```
+
 Example response (the values depend on the current champion):
 
 ```json
@@ -200,6 +226,13 @@ Example response (the values depend on the current champion):
 | 200 | predictions returned, in the order of `records` |
 | 422 | invalid input: no / more than 1000 records, missing `recclass`, unknown field, value out of range |
 | 503 | no champion model in the registry yet (`"No champion model yet, call /train first"`) |
+
+Error bodies (same shape for every status code):
+
+```json
+{"detail": "No champion model yet, call /train first"}
+{"detail": [{"type": "missing", "loc": ["body", "records", 0, "recclass"], "msg": "Field required", "input": {"fall": "Found"}}]}
+```
 
 ### `POST /train`
 
@@ -217,6 +250,12 @@ If the new version was promoted, the API reloads the `@champion` model, and the 
 Invoke-RestMethod http://127.0.0.1:8000/train -Method Post -TimeoutSec 300
 Invoke-RestMethod http://127.0.0.1:8000/train -Method Post -TimeoutSec 300 -ContentType "application/json" `
     -Body '{"min_improvement": 0.5}'
+```
+
+```sh
+curl -s -X POST --max-time 300 http://localhost:8000/train
+curl -s -X POST --max-time 300 http://localhost:8000/train -H "Content-Type: application/json" \
+  -d '{"min_improvement": 0.5}'
 ```
 
 Example response (`dataclasses.asdict` of `TrainResult`; values depend on the data and the current champion):
@@ -294,6 +333,20 @@ Both endpoints leave a trace in MLflow (`src/meteorite/api_tracking.py`, `ApiTra
 2026-11-25 09:12:03,417 level=INFO logger=meteorite.api.routes predict request_id=5b66ef31-... records=2 model_version=2
 2026-11-25 09:13:10,022 level=INFO logger=meteorite.api.routes train finished run_id=9c1d... best_model=random_forest model_version=3 promoted=True seconds=44.8
 ```
+
+### Screenshots (REST API)
+
+Taken on a local run without Docker (`uvicorn` + `mlflow ui` on a sqlite store) with the real 5,000-row DVC
+sample: `python -m meteorite.training` registered version 1 as champion, then the requests below were sent from
+the Swagger UI (http://127.0.0.1:8000/docs).
+
+| View | Screenshot |
+|------|-----------|
+| Swagger UI: the three endpoints, `GET /health` with `champion: true` | ![swagger](docs/screenshots/api_swagger_overview.png) |
+| `POST /predict` with three records (one with only `recclass`): `request_id`, `model_version`, grams | ![predict](docs/screenshots/api_predict_swagger.png) |
+| `POST /train` with `min_improvement: 0.0`: version 2, same holdout score as the champion, so `promoted: true` | ![train](docs/screenshots/api_train_swagger.png) |
+| MLflow `meteorite-predictions` experiment: the run of the `/predict` call above with `request.json` / `response.json` | ![mlflow predict run](docs/screenshots/mlflow_predict_artifacts.png) |
+| `pytest` with coverage: 149 tests, 100 % over `src/` and `tests/` (terminal output rendered as an image, warnings summary left out) | ![pytest](docs/screenshots/api_tests_pytest.png) |
 
 ## Running the system
 
@@ -383,3 +436,7 @@ the two successful jobs returned by the GitHub Actions API.
 
 OpenAI Codex assisted with the infrastructure and monitoring implementation, tests, troubleshooting, and
 documentation for this section.
+
+REST API part: GitHub Copilot (agent mode in VS Code) wrote the code, tests and README sections of the
+API branches and took the API screenshots, step by step on the planned feature branches; every change was
+reviewed, run locally and merged through reviewed pull requests.
