@@ -31,6 +31,7 @@ def test_prediction_log_writes_one_row_per_record(tmp_path: Path) -> None:
     path = tmp_path / "predictions.csv"
     request_id = PredictionLogger(path).log(RECORDS, [12.5, 0.0], "3")
     rows = read_rows(path)
+    assert rows[0]["timestamp"] == rows[1]["timestamp"]
     assert UUID(request_id).version == 4
     assert [row["request_id"] for row in rows] == [request_id, request_id]
     assert rows[0] | {"timestamp": ""} == {
