@@ -3,6 +3,8 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
+# Keep dependency installation cacheable when only application files change.
+# The optional pip_ca_bundle secret supplies a CA bundle for proxied builds.
 COPY requirements.txt .
 RUN --mount=type=secret,id=pip_ca_bundle,target=/etc/ssl/certs/ca-certificates.crt \
     python -m pip install --no-cache-dir -r requirements.txt
