@@ -28,3 +28,10 @@ def test_from_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_settings_are_immutable() -> None:
     with pytest.raises(AttributeError):
         Settings().cv_folds = 3  # type: ignore[misc]
+
+
+def test_invalid_promotion_margin_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MIN_IMPROVEMENT", "not-a-number")
+
+    with pytest.raises(ValueError, match="not-a-number"):
+        Settings.from_env()

@@ -21,7 +21,7 @@ pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre
 
 | Check | Command | Rule |
 |-------|---------|------|
-| PEP8 | `flake8 src tests` | max line length 120 |
+| PEP8 | `flake8 src tests dags dashboards` | max line length 120 |
 | Types | `pyright` | strict mode, `src/` only, 0 errors |
 | Tests + coverage | `pytest` | coverage >= 95% over `src/` and `tests/` |
 | All hooks | `pre-commit run --all-files` | runs on every commit / push |
@@ -368,12 +368,25 @@ docker compose up
 
 `docker compose ps --all` shows the long-running services and the trainer's expected `Exited (0)` state.
 Compose mounts `data/` read-only and persists the MLflow store, API logs and Airflow state in named volumes.
-Streamlit mounts the prediction-log volume read-only. To export the prediction log after making an API request,
-use `docker compose cp api:/app/logs/predictions.csv ./predictions.csv`.
+Streamlit mounts the prediction-log volume read-only. Export the CSVs after making the corresponding API calls:
 
-If a port is busy, set `METEORITE_MLFLOW_PORT`, `METEORITE_API_PORT`, `METEORITE_STREAMLIT_PORT` or
-`METEORITE_AIRFLOW_PORT` before starting. Compose keeps the standard service ports internally.
+```sh
+docker compose cp api:/app/logs/predictions.csv ./predictions.csv
+docker compose cp api:/app/logs/training.csv ./training.csv
+```
+
+The prediction CSV contains a row per record. The training CSV contains one row per completed `/train` call.
+
+If a host port is busy, set `METEORITE_MLFLOW_PORT`, `METEORITE_API_PORT`, `METEORITE_STREAMLIT_PORT` or
+`METEORITE_AIRFLOW_PORT` before starting. For example, put `METEORITE_API_PORT=18000` in a local `.env` file
+beside `docker-compose.yml` to open Swagger at http://localhost:18000/docs. Other services still reach the API at
+`http://api:8000` inside the Compose network.
 After changing application code, run `docker compose up --build` to rebuild.
+If the API fails to start on a fresh checkout, use `docker compose logs trainer` to check whether the sample
+was readable and the initial champion was registered. Once the API is listening, check `GET /health` at
+http://localhost:8000/health. A response with `champion: true` confirms readiness for predictions.
+Use `docker compose down` to stop the stack and
+keep its named volumes for the next run.
 
 ## Continuous integration
 
@@ -381,7 +394,9 @@ After changing application code, run `docker compose up --build` to rebuild.
 
 Pull requests and pushes to `main` run the Python 3.13 quality job and the Docker image build.
 The quality job runs pre-commit and pytest, enforces 95% coverage across `src/` and `tests/`,
-and attaches `coverage.xml` to the workflow run. Tests use synthetic fixtures and need no DagsHub credentials.
+and uploads `coverage.xml` as the **coverage** artifact. Open the corresponding run in GitHub Actions to
+download it. Tests use synthetic fixtures and need no DagsHub credentials. The Docker job validates the
+Compose configuration before building the application image.
 
 ## Monitoring
 
@@ -396,7 +411,9 @@ In Swagger, send a `POST /predict` request with a few records:
 }
 ```
 
-Open Streamlit and select **Refresh data**. The dashboard counts prediction rows by UTC day.
+Open Streamlit and select **Refresh data** after the API responds. The dashboard counts prediction rows by UTC day,
+so a request with two records adds two rows. If it still shows no predictions, check that `POST /predict` returned
+200 and that the `api` and `streamlit` services mount the same prediction-log volume.
 Evidently compares the six model features in those rows with the cleaned DVC sample. The report lists
 features where it detected drift and skips features with no comparable observations, such as a coordinate
 omitted from every request. Drift measures differences in feature distributions.
@@ -406,10 +423,13 @@ omitted from every request. Drift measures differences in feature distributions.
 The `retrain_meteorite_model` DAG runs daily in UTC with catch-up disabled and one active run at a time.
 Its single task calls `POST /train` and logs the run ID, model version and promotion result. The training
 pipeline registers the challenger and keeps serving the existing champion when the challenger fails the
-promotion rule.
+promotion rule. After a successful task, find its `run_id` in the Airflow task log and open the corresponding
+run in the `meteorite-mass` MLflow experiment. The `promoted` flag determines whether the version became champion.
 
-Retrieve the generated local administrator credentials with `docker compose logs airflow` and sign in to
-Airflow. Open the DAG to inspect its task and run history, or trigger it manually for a demo. The task fails on
+On the first start, use `docker compose logs airflow` to locate the generated local administrator credentials.
+On later starts, Airflow can report the credentials file path instead. Within the Airflow container the default path
+is `/opt/airflow/simple_auth_manager_passwords.json.generated`. After signing in, open the DAG to inspect its
+task and run history, or trigger it manually for a demo. The task fails on
 unsuccessful HTTP responses. Automatic task retries are disabled because a timed-out request can still be
 training on the API server.
 
@@ -434,8 +454,8 @@ the two successful jobs returned by the GitHub Actions API.
 
 ## AI assistance
 
-OpenAI Codex assisted with the infrastructure and monitoring implementation, tests, troubleshooting, and
-documentation for this section.
+OpenAI Codex assisted with the infrastructure and monitoring implementation, tests, troubleshooting,
+documentation, and the subsequent infrastructure cleanup.
 
 REST API part: GitHub Copilot (agent mode in VS Code) wrote the code, tests and README sections of the
 API branches and took the API screenshots, step by step on the planned feature branches; every change was

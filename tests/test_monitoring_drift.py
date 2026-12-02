@@ -53,3 +53,21 @@ def test_report_html(reference: pd.DataFrame) -> None:
 def test_no_comparable_columns(reference: pd.DataFrame) -> None:
     with pytest.raises(ValueError, match="No feature has values"):
         drift_summary(reference, reference.iloc[:0])
+
+
+def test_prediction_log_preserves_numeric_looking_categories(tmp_path: Path, reference: pd.DataFrame) -> None:
+    path = tmp_path / "predictions.csv"
+    reference.head(1).assign(recclass="007").to_csv(path, index=False)
+
+    current = load_current(path)
+
+    assert current is not None
+    assert current["recclass"].tolist() == ["007"]
+
+
+def test_drift_skips_features_missing_from_the_reference(reference: pd.DataFrame) -> None:
+    reference_with_gap = reference.assign(reclong=float("nan"))
+
+    summary = drift_summary(reference_with_gap, reference)
+
+    assert summary == {"count": 0, "columns": [], "skipped": ["reclong"]}

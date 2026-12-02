@@ -1,6 +1,8 @@
 import csv
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Barrier
 from uuid import UUID
 
 import pytest
@@ -31,6 +33,7 @@ def test_prediction_log_writes_one_row_per_record(tmp_path: Path) -> None:
     path = tmp_path / "predictions.csv"
     request_id = PredictionLogger(path).log(RECORDS, [12.5, 0.0], "3")
     rows = read_rows(path)
+    assert rows[0]["timestamp"] == rows[1]["timestamp"]
     assert UUID(request_id).version == 4
     assert [row["request_id"] for row in rows] == [request_id, request_id]
     assert rows[0] | {"timestamp": ""} == {
@@ -49,8 +52,15 @@ def test_prediction_log_uses_utc_timestamps_and_new_ids(tmp_path: Path) -> None:
 
 
 def test_prediction_log_rejects_mismatched_lengths(tmp_path: Path) -> None:
+    path = tmp_path / "predictions.csv"
+    logger = PredictionLogger(path)
+    logger.log(RECORDS[:1], [1.0], "1")
+    existing = path.read_bytes()
+
     with pytest.raises(ValueError):
-        PredictionLogger(tmp_path / "predictions.csv").log(RECORDS, [1.0], "1")
+        logger.log(RECORDS, [2.0], "1")
+
+    assert path.read_bytes() == existing
 
 
 def test_prediction_log_path_from_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -107,3 +117,26 @@ def test_missing_folders_are_created(tmp_path: Path) -> None:
     PredictionLogger(path).log(RECORDS[:1], [1.0], "1")
     TrainingLogger(tmp_path / "c" / "training.csv").log(TrainResult("r", "ridge", "1", {}, None, True))
     assert len(read_rows(path)) == 1 and len(read_rows(tmp_path / "c" / "training.csv")) == 1
+
+
+def test_concurrent_prediction_batches_share_one_header(tmp_path: Path) -> None:
+    path = tmp_path / "predictions.csv"
+    workers = 4
+    barrier = Barrier(workers)
+
+    def write_batch(index: int) -> str:
+        barrier.wait(timeout=10)
+        return PredictionLogger(path).log(RECORDS, [1.0, 2.0], str(index))
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        request_ids = list(pool.map(write_batch, range(workers)))
+
+    assert path.read_text(encoding="utf-8").splitlines().count(",".join(PREDICTION_COLUMNS)) == 1
+    assert len(set(request_ids)) == workers
+    rows = read_rows(path)
+    assert len(rows) == workers * len(RECORDS)
+    batches = [rows[index:index + len(RECORDS)] for index in range(0, len(rows), len(RECORDS))]
+    assert {batch[0]["request_id"] for batch in batches} == set(request_ids)
+    for batch in batches:
+        assert len({row["request_id"] for row in batch}) == 1
+        assert [row["prediction"] for row in batch] == ["1.0", "2.0"]

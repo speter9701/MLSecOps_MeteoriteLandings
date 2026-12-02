@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from time import sleep
 from typing import cast
 
 import pytest
@@ -99,3 +102,46 @@ def test_store_with_the_real_registry(settings: Settings) -> None:
     result = train_and_register(settings, {"ridge": {"alpha": 1.0}})
     assert store.model_version == result.model_version
     assert len(predict(store.model, [MeteoriteFeatures(recclass="L6")])) == 1
+
+
+def test_concurrent_first_reads_share_one_loaded_champion() -> None:
+    registry = FakeRegistry()
+    workers = 4
+    barrier = Barrier(workers)
+
+    def slow_load(tracking_uri: str | None) -> PyFuncModel:
+        # Keep the loader busy long enough for the other requests to reach the store.
+        sleep(0.03)
+        return registry.load(tracking_uri)
+
+    store = ModelStore(URI, loader=slow_load, version_loader=registry.version)
+
+    def read_champion(_: int) -> tuple[PyFuncModel, str]:
+        barrier.wait(timeout=10)
+        return store.get()
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(read_champion, range(workers)))
+
+    assert results == [("model-1", "1")] * workers
+    assert registry.loads == 1
+
+
+def test_failed_model_load_keeps_the_cached_model_and_version() -> None:
+    registry = FakeRegistry()
+    fail = False
+
+    def load(tracking_uri: str | None) -> PyFuncModel:
+        if fail:
+            raise MlflowException("model artifact unavailable")
+        return registry.load(tracking_uri)
+
+    store = ModelStore(URI, loader=load, version_loader=registry.version)
+    assert store.get() == ("model-1", "1")
+
+    fail = True
+    with pytest.raises(NoChampionError):
+        store.reload()
+
+    assert store.get() == ("model-1", "1")
+    assert registry.loads == 1

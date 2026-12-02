@@ -3,7 +3,7 @@ from mlflow.exceptions import MlflowException
 
 from meteorite.config import Settings
 from meteorite.inference import load_champion, predict, to_frame
-from meteorite.schemas import FEATURE_COLUMNS, MeteoriteFeatures
+from meteorite.schemas import FEATURE_COLUMNS, NUMERIC_FEATURES, MeteoriteFeatures
 from meteorite.training import train_and_register
 
 RECORDS = [
@@ -29,3 +29,11 @@ def test_predict_with_champion(settings: Settings) -> None:
     predictions = predict(model, RECORDS)
     assert len(predictions) == 2 and all(value >= 0 for value in predictions)
     assert predict(model, []) == []
+
+
+def test_empty_inference_frame_retains_the_model_signature_columns() -> None:
+    frame = to_frame([])
+
+    assert frame.empty
+    assert list(frame.columns) == list(FEATURE_COLUMNS)
+    assert all(frame[name].dtype == float for name in NUMERIC_FEATURES)

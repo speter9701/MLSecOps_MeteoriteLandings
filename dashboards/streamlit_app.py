@@ -15,6 +15,7 @@ def main() -> None:
     """Show logged prediction activity and feature drift."""
     st.set_page_config(page_title="Meteorite model monitoring", layout="wide")
     st.title("Meteorite model monitoring")
+    # Streamlit re-runs this script when the button is clicked, so it reads the latest CSV.
     st.button("Refresh data")
 
     try:
@@ -25,7 +26,8 @@ def main() -> None:
 
         timestamps = pd.to_datetime(predictions["timestamp"], utc=True, errors="coerce", format="mixed")
         st.metric("Logged predictions", len(predictions))
-        daily = timestamps.dropna().dt.strftime("%Y-%m-%d").value_counts().sort_index()
+        utc_days = timestamps.dropna().dt.strftime("%Y-%m-%d")
+        daily = utc_days.value_counts().sort_index()
         if not daily.empty:
             st.bar_chart(daily.rename("Predictions"), x_label="Day (UTC)", y_label="Predictions", height=230)
 
@@ -40,11 +42,12 @@ def main() -> None:
         st.error("The report could not be generated. Check the prediction CSV and the training sample.")
         return
 
-    st.metric("Drifted features", report.summary["count"])
-    if report.summary["columns"]:
-        st.write(", ".join(report.summary["columns"]))
-    if report.summary["skipped"]:
-        st.info("Insufficient values in: " + ", ".join(report.summary["skipped"]))
+    summary = report.summary
+    st.metric("Drifted features", summary["count"])
+    if summary["columns"]:
+        st.write(", ".join(summary["columns"]))
+    if summary["skipped"]:
+        st.info("Insufficient values in: " + ", ".join(summary["skipped"]))
     st.iframe(report.html(), height=1050, alt="Evidently data drift report")
 
 

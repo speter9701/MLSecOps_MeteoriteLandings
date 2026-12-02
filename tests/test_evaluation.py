@@ -23,3 +23,11 @@ def test_regression_metrics_keys_and_values() -> None:
     assert set(metrics) == {"rmse_log", "mae_log", "r2_log", "median_ae_g"}
     assert metrics["rmse_log"] == 0.0 and metrics["mae_log"] == 0.0
     assert metrics["r2_log"] == 1.0 and metrics["median_ae_g"] == 0.0
+
+
+def test_all_metrics_treat_negative_predictions_as_zero() -> None:
+    true_masses = [1.0, 10.0, 100.0]
+    negative_prediction = regression_metrics(true_masses, [-5.0, 10.0, 95.0])
+    clipped_prediction = regression_metrics(true_masses, [0.0, 10.0, 95.0])
+
+    assert negative_prediction == pytest.approx(clipped_prediction)

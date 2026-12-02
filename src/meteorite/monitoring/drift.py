@@ -56,9 +56,10 @@ def load_current(log_path: Path) -> pd.DataFrame | None:
 
 def evaluate_drift(reference: pd.DataFrame, current: pd.DataFrame) -> DriftReport:
     """Run the Evidently preset once and summarize its per-column outcomes."""
-    reference_columns = reference.dropna(axis="columns", how="all").columns
-    current_columns = current.dropna(axis="columns", how="all").columns
-    columns = [name for name in FEATURE_COLUMNS if name in reference_columns and name in current_columns]
+    # Evidently needs observations in both datasets for a per-feature drift test.
+    observed_in_reference = reference.dropna(axis="columns", how="all").columns
+    observed_in_current = current.dropna(axis="columns", how="all").columns
+    columns = [name for name in FEATURE_COLUMNS if name in observed_in_reference and name in observed_in_current]
     if not columns:
         raise ValueError("No feature has values in both the reference sample and the prediction log.")
 
@@ -70,16 +71,18 @@ def evaluate_drift(reference: pd.DataFrame, current: pd.DataFrame) -> DriftRepor
         current_data=Dataset.from_pandas(current.loc[:, columns], data_definition=definition),
         reference_data=Dataset.from_pandas(reference.loc[:, columns], data_definition=definition),
     )
+    # Evidently also reports dataset-level tests, which have no column parameter.
     drifted = [
         str(test.metric_config.params["column"])
         for test in snapshot.tests_results
         if "column" in test.metric_config.params and test.status == TestStatus.FAIL
     ]
-    return DriftReport(snapshot, {
+    summary: DriftSummary = {
         "count": len(drifted),
         "columns": drifted,
         "skipped": [name for name in FEATURE_COLUMNS if name not in columns],
-    })
+    }
+    return DriftReport(snapshot=snapshot, summary=summary)
 
 
 def build_drift_report(reference: pd.DataFrame, current: pd.DataFrame) -> str:

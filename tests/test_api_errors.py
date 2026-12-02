@@ -49,7 +49,9 @@ def overrides(tracker: FakeTracker) -> Iterator[None]:
     app.dependency_overrides.clear()
 
 
-def test_unexpected_errors_return_a_json_detail(caplog: pytest.LogCaptureFixture) -> None:
+def test_unexpected_errors_return_a_json_detail(
+    caplog: pytest.LogCaptureFixture, isolated_logs: Path, tracker: FakeTracker,
+) -> None:
     app.dependency_overrides[get_trainer] = lambda: failing_trainer
     with caplog.at_level(logging.ERROR, logger="meteorite"):
         response = TestClient(app, raise_server_exceptions=False).post("/train")
@@ -57,6 +59,8 @@ def test_unexpected_errors_return_a_json_detail(caplog: pytest.LogCaptureFixture
     assert response.json() == {"detail": "Internal server error"}
     assert "secret" not in response.text
     assert "unhandled error on POST /train" in caplog.text and "secret internal detail" in caplog.text
+    assert not (isolated_logs / "training.csv").exists()
+    assert tracker.tagged_runs == []
 
 
 def test_predict_survives_a_tracking_outage(isolated_logs: Path, caplog: pytest.LogCaptureFixture) -> None:
