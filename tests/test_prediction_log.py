@@ -1,6 +1,8 @@
 import csv
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Barrier
 from uuid import UUID
 
 import pytest
@@ -115,3 +117,26 @@ def test_missing_folders_are_created(tmp_path: Path) -> None:
     PredictionLogger(path).log(RECORDS[:1], [1.0], "1")
     TrainingLogger(tmp_path / "c" / "training.csv").log(TrainResult("r", "ridge", "1", {}, None, True))
     assert len(read_rows(path)) == 1 and len(read_rows(tmp_path / "c" / "training.csv")) == 1
+
+
+def test_concurrent_prediction_batches_share_one_header(tmp_path: Path) -> None:
+    path = tmp_path / "predictions.csv"
+    workers = 4
+    barrier = Barrier(workers)
+
+    def write_batch(index: int) -> str:
+        barrier.wait(timeout=10)
+        return PredictionLogger(path).log(RECORDS, [1.0, 2.0], str(index))
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        request_ids = list(pool.map(write_batch, range(workers)))
+
+    assert path.read_text(encoding="utf-8").splitlines().count(",".join(PREDICTION_COLUMNS)) == 1
+    assert len(set(request_ids)) == workers
+    rows = read_rows(path)
+    assert len(rows) == workers * len(RECORDS)
+    batches = [rows[index:index + len(RECORDS)] for index in range(0, len(rows), len(RECORDS))]
+    assert {batch[0]["request_id"] for batch in batches} == set(request_ids)
+    for batch in batches:
+        assert len({row["request_id"] for row in batch}) == 1
+        assert [row["prediction"] for row in batch] == ["1.0", "2.0"]
