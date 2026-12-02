@@ -149,3 +149,13 @@ def test_train_calls_are_logged(store: ModelStore, isolated_logs: Path) -> None:
     assert list(log.columns) == ["timestamp", "run_id", "model_version", "promoted"]
     assert log[["run_id", "model_version", "promoted"]].values.tolist() == [["run-1", "2", "True"]]
     assert get_training_logger().path == isolated_logs / "training.csv"
+
+
+def test_zero_margin_overrides_a_nonzero_environment_default(store: ModelStore) -> None:
+    trainer = FakeTrainer(promoted=False)
+    settings = replace(BASE, min_improvement=0.1)
+
+    response = serve(trainer, store, settings).post("/train", json={"min_improvement": 0.0})
+
+    assert response.status_code == 200
+    assert trainer.calls == [replace(settings, min_improvement=0.0)]
