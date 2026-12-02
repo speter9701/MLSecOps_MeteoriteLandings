@@ -371,8 +371,10 @@ Compose mounts `data/` read-only and persists the MLflow store, API logs and Air
 Streamlit mounts the prediction-log volume read-only. To export the prediction log after making an API request,
 use `docker compose cp api:/app/logs/predictions.csv ./predictions.csv`.
 
-If a port is busy, set `METEORITE_MLFLOW_PORT`, `METEORITE_API_PORT`, `METEORITE_STREAMLIT_PORT` or
-`METEORITE_AIRFLOW_PORT` before starting. Compose keeps the standard service ports internally.
+If a host port is busy, set `METEORITE_MLFLOW_PORT`, `METEORITE_API_PORT`, `METEORITE_STREAMLIT_PORT` or
+`METEORITE_AIRFLOW_PORT` before starting. For example, put `METEORITE_API_PORT=18000` in a local `.env` file
+beside `docker-compose.yml` to open Swagger at http://localhost:18000/docs. Other services still reach the API at
+`http://api:8000` inside the Compose network.
 After changing application code, run `docker compose up --build` to rebuild.
 If the API fails to start on a fresh checkout, use `docker compose logs trainer` to check whether the sample
 was readable and the initial champion was registered. Use `docker compose down` to stop the stack and
