@@ -92,6 +92,7 @@ services:
       - "127.0.0.1:${METEORITE_STREAMLIT_PORT:-8501}:8501"
     volumes:
       - *data
+      # The API writes these CSVs. The dashboard only needs read access.
       - prediction-logs:/app/logs:ro
 
   airflow:
@@ -117,5 +118,6 @@ services:
 
 volumes:
   mlflow:
+  # A named volume starts with the directory ownership set in the app image.
   prediction-logs:
   airflow:
