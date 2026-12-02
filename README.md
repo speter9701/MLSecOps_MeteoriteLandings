@@ -381,7 +381,9 @@ After changing application code, run `docker compose up --build` to rebuild.
 
 Pull requests and pushes to `main` run the Python 3.13 quality job and the Docker image build.
 The quality job runs pre-commit and pytest, enforces 95% coverage across `src/` and `tests/`,
-and attaches `coverage.xml` to the workflow run. Tests use synthetic fixtures and need no DagsHub credentials.
+and uploads `coverage.xml` as the **coverage** artifact. Open the corresponding run in GitHub Actions to
+download it. Tests use synthetic fixtures and need no DagsHub credentials. The Docker job validates the
+Compose configuration before building the application image.
 
 ## Monitoring
 
