@@ -40,5 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Validate the Compose configuration
+        run: docker compose config --quiet
       - name: Build the application image
         run: docker build .
