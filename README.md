@@ -377,7 +377,9 @@ beside `docker-compose.yml` to open Swagger at http://localhost:18000/docs. Othe
 `http://api:8000` inside the Compose network.
 After changing application code, run `docker compose up --build` to rebuild.
 If the API fails to start on a fresh checkout, use `docker compose logs trainer` to check whether the sample
-was readable and the initial champion was registered. Use `docker compose down` to stop the stack and
+was readable and the initial champion was registered. Once the API is listening, check `GET /health` at
+http://localhost:8000/health. A response with `champion: true` confirms readiness for predictions.
+Use `docker compose down` to stop the stack and
 keep its named volumes for the next run.
 
 ## Continuous integration
