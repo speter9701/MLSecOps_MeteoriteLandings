@@ -368,8 +368,14 @@ docker compose up
 
 `docker compose ps --all` shows the long-running services and the trainer's expected `Exited (0)` state.
 Compose mounts `data/` read-only and persists the MLflow store, API logs and Airflow state in named volumes.
-Streamlit mounts the prediction-log volume read-only. To export the prediction log after making an API request,
-use `docker compose cp api:/app/logs/predictions.csv ./predictions.csv`.
+Streamlit mounts the prediction-log volume read-only. Export the CSVs after making the corresponding API calls:
+
+```sh
+docker compose cp api:/app/logs/predictions.csv ./predictions.csv
+docker compose cp api:/app/logs/training.csv ./training.csv
+```
+
+The prediction CSV contains a row per record. The training CSV contains one row per completed `/train` call.
 
 If a host port is busy, set `METEORITE_MLFLOW_PORT`, `METEORITE_API_PORT`, `METEORITE_STREAMLIT_PORT` or
 `METEORITE_AIRFLOW_PORT` before starting. For example, put `METEORITE_API_PORT=18000` in a local `.env` file
