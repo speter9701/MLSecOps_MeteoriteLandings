@@ -63,3 +63,11 @@ def test_prediction_log_preserves_numeric_looking_categories(tmp_path: Path, ref
 
     assert current is not None
     assert current["recclass"].tolist() == ["007"]
+
+
+def test_drift_skips_features_missing_from_the_reference(reference: pd.DataFrame) -> None:
+    reference_with_gap = reference.assign(reclong=float("nan"))
+
+    summary = drift_summary(reference_with_gap, reference)
+
+    assert summary == {"count": 0, "columns": [], "skipped": ["reclong"]}
