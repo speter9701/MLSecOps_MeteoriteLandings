@@ -50,8 +50,15 @@ def test_prediction_log_uses_utc_timestamps_and_new_ids(tmp_path: Path) -> None:
 
 
 def test_prediction_log_rejects_mismatched_lengths(tmp_path: Path) -> None:
+    path = tmp_path / "predictions.csv"
+    logger = PredictionLogger(path)
+    logger.log(RECORDS[:1], [1.0], "1")
+    existing = path.read_bytes()
+
     with pytest.raises(ValueError):
-        PredictionLogger(tmp_path / "predictions.csv").log(RECORDS, [1.0], "1")
+        logger.log(RECORDS, [2.0], "1")
+
+    assert path.read_bytes() == existing
 
 
 def test_prediction_log_path_from_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
