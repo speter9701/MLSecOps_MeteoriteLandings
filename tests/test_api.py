@@ -50,3 +50,10 @@ def test_health_is_up_without_champion() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "champion": False, "model_version": None}
+
+
+def test_openapi_exposes_predict_errors_and_the_training_body() -> None:
+    paths = client.get("/openapi.json").json()["paths"]
+
+    assert {"200", "422", "503"} <= paths["/predict"]["post"]["responses"].keys()
+    assert "application/json" in paths["/train"]["post"]["requestBody"]["content"]
