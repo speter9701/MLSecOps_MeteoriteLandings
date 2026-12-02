@@ -56,9 +56,10 @@ def load_current(log_path: Path) -> pd.DataFrame | None:
 
 def evaluate_drift(reference: pd.DataFrame, current: pd.DataFrame) -> DriftReport:
     """Run the Evidently preset once and summarize its per-column outcomes."""
-    reference_columns = reference.dropna(axis="columns", how="all").columns
-    current_columns = current.dropna(axis="columns", how="all").columns
-    columns = [name for name in FEATURE_COLUMNS if name in reference_columns and name in current_columns]
+    # Evidently needs observations in both datasets for a per-feature drift test.
+    observed_in_reference = reference.dropna(axis="columns", how="all").columns
+    observed_in_current = current.dropna(axis="columns", how="all").columns
+    columns = [name for name in FEATURE_COLUMNS if name in observed_in_reference and name in observed_in_current]
     if not columns:
         raise ValueError("No feature has values in both the reference sample and the prediction log.")
 
