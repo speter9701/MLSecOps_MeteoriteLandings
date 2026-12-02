@@ -423,7 +423,8 @@ omitted from every request. Drift measures differences in feature distributions.
 The `retrain_meteorite_model` DAG runs daily in UTC with catch-up disabled and one active run at a time.
 Its single task calls `POST /train` and logs the run ID, model version and promotion result. The training
 pipeline registers the challenger and keeps serving the existing champion when the challenger fails the
-promotion rule.
+promotion rule. After a successful task, find its `run_id` in the Airflow task log and open the corresponding
+run in the `meteorite-mass` MLflow experiment. The `promoted` flag determines whether the version became champion.
 
 On the first start, use `docker compose logs airflow` to locate the generated local administrator credentials.
 On later starts, Airflow can report the credentials file path instead. Within the Airflow container the default path
