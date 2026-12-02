@@ -105,3 +105,12 @@ def test_clean_data_leaves_the_input_frame_unchanged() -> None:
 
     pd.testing.assert_frame_equal(raw, original)
     assert cleaned["year"].iloc[0] == 1880.0
+
+
+def test_clean_data_keeps_inclusive_year_and_coordinate_limits() -> None:
+    raw = make_frame(year=[800.0, 2016.0], reclat=[-90.0, 90.0], reclong=[-180.0, 180.0])
+    cleaned = clean_data(raw)
+
+    assert cleaned["year"].tolist() == [800.0, 2016.0]
+    assert cleaned["reclat"].tolist() == [-90.0, 90.0]
+    assert cleaned["reclong"].tolist() == [-180.0, 180.0]
