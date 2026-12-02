@@ -374,6 +374,9 @@ use `docker compose cp api:/app/logs/predictions.csv ./predictions.csv`.
 If a port is busy, set `METEORITE_MLFLOW_PORT`, `METEORITE_API_PORT`, `METEORITE_STREAMLIT_PORT` or
 `METEORITE_AIRFLOW_PORT` before starting. Compose keeps the standard service ports internally.
 After changing application code, run `docker compose up --build` to rebuild.
+If the API fails to start on a fresh checkout, use `docker compose logs trainer` to check whether the sample
+was readable and the initial champion was registered. Use `docker compose down` to stop the stack and
+keep its named volumes for the next run.
 
 ## Continuous integration
 
