@@ -411,7 +411,9 @@ In Swagger, send a `POST /predict` request with a few records:
 }
 ```
 
-Open Streamlit and select **Refresh data**. The dashboard counts prediction rows by UTC day.
+Open Streamlit and select **Refresh data** after the API responds. The dashboard counts prediction rows by UTC day,
+so a request with two records adds two rows. If it still shows no predictions, check that `POST /predict` returned
+200 and that the `api` and `streamlit` services mount the same prediction-log volume.
 Evidently compares the six model features in those rows with the cleaned DVC sample. The report lists
 features where it detected drift and skips features with no comparable observations, such as a coordinate
 omitted from every request. Drift measures differences in feature distributions.
