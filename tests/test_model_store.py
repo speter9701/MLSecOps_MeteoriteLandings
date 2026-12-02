@@ -125,3 +125,23 @@ def test_concurrent_first_reads_share_one_loaded_champion() -> None:
 
     assert results == [("model-1", "1")] * workers
     assert registry.loads == 1
+
+
+def test_failed_model_load_keeps_the_cached_model_and_version() -> None:
+    registry = FakeRegistry()
+    fail = False
+
+    def load(tracking_uri: str | None) -> PyFuncModel:
+        if fail:
+            raise MlflowException("model artifact unavailable")
+        return registry.load(tracking_uri)
+
+    store = ModelStore(URI, loader=load, version_loader=registry.version)
+    assert store.get() == ("model-1", "1")
+
+    fail = True
+    with pytest.raises(NoChampionError):
+        store.reload()
+
+    assert store.get() == ("model-1", "1")
+    assert registry.loads == 1
