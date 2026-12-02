@@ -21,7 +21,7 @@ pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre
 
 | Check | Command | Rule |
 |-------|---------|------|
-| PEP8 | `flake8 src tests` | max line length 120 |
+| PEP8 | `flake8 src tests dags dashboards` | max line length 120 |
 | Types | `pyright` | strict mode, `src/` only, 0 errors |
 | Tests + coverage | `pytest` | coverage >= 95% over `src/` and `tests/` |
 | All hooks | `pre-commit run --all-files` | runs on every commit / push |
