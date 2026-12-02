@@ -439,8 +439,8 @@ the two successful jobs returned by the GitHub Actions API.
 
 ## AI assistance
 
-OpenAI Codex assisted with the infrastructure and monitoring implementation, tests, troubleshooting, and
-documentation for this section.
+OpenAI Codex assisted with the infrastructure and monitoring implementation, tests, troubleshooting,
+documentation, and the subsequent infrastructure cleanup.
 
 REST API part: GitHub Copilot (agent mode in VS Code) wrote the code, tests and README sections of the
 API branches and took the API screenshots, step by step on the planned feature branches; every change was
