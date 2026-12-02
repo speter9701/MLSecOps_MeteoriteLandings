@@ -19,6 +19,7 @@ from meteorite.monitoring.retrain import call_retrain
 def retrain_meteorite_model() -> None:
     """Schedule one HTTP task per run."""
 
+    # A client timeout can leave the training request running on the server.
     @task(retries=0)
     def train_challenger() -> None:
         """Call the FastAPI service inside the Compose network."""
