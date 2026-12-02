@@ -425,8 +425,10 @@ Its single task calls `POST /train` and logs the run ID, model version and promo
 pipeline registers the challenger and keeps serving the existing champion when the challenger fails the
 promotion rule.
 
-Retrieve the generated local administrator credentials with `docker compose logs airflow` and sign in to
-Airflow. Open the DAG to inspect its task and run history, or trigger it manually for a demo. The task fails on
+On the first start, use `docker compose logs airflow` to locate the generated local administrator credentials.
+On later starts, Airflow can report the credentials file path instead. Within the Airflow container the default path
+is `/opt/airflow/simple_auth_manager_passwords.json.generated`. After signing in, open the DAG to inspect its
+task and run history, or trigger it manually for a demo. The task fails on
 unsuccessful HTTP responses. Automatic task retries are disabled because a timed-out request can still be
 training on the API server.
 
