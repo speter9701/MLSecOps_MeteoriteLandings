@@ -75,6 +75,7 @@ services:
       start_period: 10s
     depends_on:
       trainer:
+        # The API needs the startup trainer to register its first champion.
         condition: service_completed_successfully
 
   streamlit:
@@ -111,6 +112,7 @@ services:
       - ./src:/opt/meteorite/src:ro
     depends_on:
       api:
+        # The API health check verifies a loaded champion, not just an open port.
         condition: service_healthy
 
 volumes:
